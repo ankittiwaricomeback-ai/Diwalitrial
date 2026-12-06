@@ -360,3 +360,123 @@ const AE=(()=>{
     if(!ctx)return;const t=ctx.currentTime;
     musicBus.g.gain.setTargetAtTime(musicVol,t,.05);sfxBus.g.gain.setTargetAtTime(sfxVol,t,.05);
   }
+   
+  /* ---- one-shot sound effects ---- */
+  function thump(v){
+    if(!ok())return;const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();
+    o.type='sine';o.frequency.setValueAtTime(75,t);o.frequency.exponentialRampToValueAtTime(34,t+.22);
+    env(g,t,.008,.5*v,.26);o.connect(g);route(g,musicBus,.15,0);o.start(t);o.stop(t+.4);
+  }
+  function clang(){          // distant metallic hit: inharmonic partials with long decay
+    if(!ok())return;const t=ctx.currentTime,base=rnd(150,700),lp=ctx.createBiquadFilter(),mix=ctx.createGain();
+    lp.type='lowpass';lp.frequency.value=3200;mix.gain.value=.5;
+    [1,2.32,4.25,6.63,9.38].forEach((r,i)=>{
+      const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=base*r;
+      env(g,t,.003,.12/(i+1),rnd(2.5,5));o.connect(g);g.connect(lp);o.start(t);o.stop(t+6)});
+    lp.connect(mix);route(mix,sfxBus,.8,rnd(-.9,.9));
+  }
+  function creak(){          // groaning structure
+    if(!ok())return;const t=ctx.currentTime,d=rnd(1.5,3),f0=rnd(60,110);
+    const o=ctx.createOscillator(),bp=ctx.createBiquadFilter(),g=ctx.createGain();
+    o.type='sawtooth';o.frequency.setValueAtTime(f0,t);o.frequency.linearRampToValueAtTime(f0*rnd(1.4,2.2),t+d*.6);o.frequency.linearRampToValueAtTime(f0*.8,t+d);
+    bp.type='bandpass';bp.Q.value=12;bp.frequency.setValueAtTime(400,t);bp.frequency.linearRampToValueAtTime(900,t+d);
+    env(g,t,d*.4,.05,d*.6);o.connect(bp);bp.connect(g);route(g,sfxBus,.6,rnd(-.8,.8));o.start(t);o.stop(t+d+.2);
+  }
+  function breath(){         // a slow exhale somewhere in the room
+    if(!ok())return;const t=ctx.currentTime,s=noiseSrc(white),bp=ctx.createBiquadFilter(),g=ctx.createGain();
+    bp.type='bandpass';bp.Q.value=1.2;bp.frequency.setValueAtTime(600,t);bp.frequency.linearRampToValueAtTime(1400,t+.9);bp.frequency.linearRampToValueAtTime(600,t+1.8);
+    env(g,t,.8,.07,1);s.connect(bp);bp.connect(g);route(g,sfxBus,.5,rnd(-.9,.9));s.start(t,rnd(0,2));s.stop(t+2);
+  }
+  function staticBurst(dur,vol){   // crackling electronic static
+    if(!ok())return;const t=ctx.currentTime,s=noiseSrc(white),hp=ctx.createBiquadFilter(),g=ctx.createGain();
+    hp.type='highpass';hp.frequency.value=rnd(1200,3000);g.gain.setValueAtTime(0,t);
+    const steps=Math.ceil(dur/.03);for(let i=0;i<steps;i++)g.gain.setValueAtTime(Math.random()<.35?0:vol*Math.random(),t+i*.03);
+    g.gain.setValueAtTime(0,t+dur);s.connect(hp);hp.connect(g);route(g,sfxBus,.1,rnd(-.4,.4));s.start(t,rnd(0,2));s.stop(t+dur+.05);
+  }
+  function stinger(int){     // sudden cinematic suspense hit: noise slam + dissonant cluster + sub drop
+    if(!ok())return;int=int||1;const t=ctx.currentTime;
+    const ns=noiseSrc(white),bp=ctx.createBiquadFilter(),ng=ctx.createGain();
+    bp.type='bandpass';bp.Q.value=.8;bp.frequency.setValueAtTime(2500,t);bp.frequency.exponentialRampToValueAtTime(300,t+1.2);
+    env(ng,t,.005,.55*int,1.3);ns.connect(bp);bp.connect(ng);route(ng,sfxBus,.6,0);ns.start(t,rnd(0,2));ns.stop(t+1.6);
+    const lp=ctx.createBiquadFilter(),cg=ctx.createGain();lp.type='lowpass';lp.frequency.setValueAtTime(2200,t);lp.frequency.exponentialRampToValueAtTime(180,t+2.2);
+    env(cg,t,.02,.2*int,2.4);
+    [98,103.83,146.83,155.56,233.08,246.94].forEach(f=>{const o=ctx.createOscillator();o.type='sawtooth';
+      o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*.82,t+2.2);o.connect(lp);o.start(t);o.stop(t+2.7)});
+    lp.connect(cg);route(cg,sfxBus,.8,0);
+    const sub=ctx.createOscillator(),sg=ctx.createGain();sub.type='sine';sub.frequency.setValueAtTime(120,t);sub.frequency.exponentialRampToValueAtTime(28,t+1.4);
+    env(sg,t,.01,.6*int,1.6);sub.connect(sg);route(sg,sfxBus,.2,0);sub.start(t);sub.stop(t+2);
+  }
+  function boom(){           // enormous low hit for the ending
+    if(!ok())return;const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();
+    o.type='sine';o.frequency.setValueAtTime(62,t);o.frequency.exponentialRampToValueAtTime(24,t+5);env(g,t,.02,.8,5);o.connect(g);route(g,sfxBus,.5,0);o.start(t);o.stop(t+5.5);
+    const s=noiseSrc(brown),lp=ctx.createBiquadFilter(),ng=ctx.createGain();lp.type='lowpass';lp.frequency.value=160;env(ng,t,.03,.7,3.5);
+    s.connect(lp);lp.connect(ng);route(ng,sfxBus,.6,0);s.start(t);s.stop(t+4);
+  }
+  function tick(){           // faint typing blip
+    if(!ok())return;const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();
+    o.type='square';o.frequency.value=rnd(900,1500);env(g,t,.002,.012,.03);o.connect(g);route(g,sfxBus,0,0);o.start(t);o.stop(t+.06);
+  }
+  function click(){          // button press thunk
+    if(!ok())return;const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();
+    o.type='triangle';o.frequency.setValueAtTime(180,t);o.frequency.exponentialRampToValueAtTime(60,t+.12);env(g,t,.003,.25,.14);
+    o.connect(g);route(g,sfxBus,.2,0);o.start(t);o.stop(t+.25);
+  }
+
+  /* ---- synthetic whispers: noise shaped by two formant band-passes per syllable ---- */
+  function syllable(t,dur,f1,f2,vol,pan){
+    const s=noiseSrc(white),a=ctx.createBiquadFilter(),b=ctx.createBiquadFilter(),g=ctx.createGain(),m=ctx.createGain();
+    a.type=b.type='bandpass';a.frequency.value=f1;b.frequency.value=f2;a.Q.value=6;b.Q.value=8;m.gain.value=1;
+    env(g,t,dur*.3,vol,dur*.7);s.connect(a);s.connect(b);a.connect(m);b.connect(m);m.connect(g);
+    route(g,sfxBus,.6,pan);s.start(t,rnd(0,2));s.stop(t+dur+.2);
+  }
+  function whisperPhrase(text){      // "I am be-hind you": 5 syllables, panning from left to right (behind the listener)
+    const F=[[600,1700],[700,1200],[350,2200],[550,1600],[320,900]],D=[.3,.28,.3,.4,.55];
+    if(ok()){let t=ctx.currentTime+.35;F.forEach((f,i)=>{syllable(t,D[i],f[0],f[1],.5,-.7+i*.35);syllable(t+.02,D[i],f[0]*.9,f[1]*1.1,.3,.7-i*.35);t+=D[i]+.08})}
+    // layer a (local, offline) text-to-speech voice at its lowest pitch if the browser provides one
+    try{
+      if(!('speechSynthesis' in window)||muted||sfxVol<=0)return;
+      speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);
+      u.pitch=.05;u.rate=.5;u.volume=clamp(sfxVol,0,1);u.lang='en-US';
+      const v=speechSynthesis.getVoices().find(v=>/^en/i.test(v.lang));if(v)u.voice=v;
+      setTimeout(()=>{try{speechSynthesis.speak(u)}catch(e){}},400);
+    }catch(e){}
+  }
+  function gibberish(){      // unintelligible whisper murmurs
+    if(!ok())return;let t=ctx.currentTime,n=Math.floor(rnd(3,7)),pan=rnd(-.9,.9);
+    for(let i=0;i<n;i++){const d=rnd(.12,.3);syllable(t,d,rnd(300,800),rnd(900,2300),.12,pan);t+=d+rnd(.03,.12)}
+  }
+
+  /* ---- random ambience scheduler (gets busier as tension grows) ---- */
+  function ambLoop(){
+    setTimeout(ambLoop,rnd(4000,11000)/(1+tension*1.8));
+    if(!ok()||silenced)return;const r=Math.random();
+    if(r<.28)clang();else if(r<.48)creak();else if(r<.66)staticBurst(rnd(.2,.8),.12);
+    else if(r<.8)breath();else if(r<.9&&tension>.3)gibberish();else thump(1.2);
+  }
+  /* ---- heartbeat that fades in above 45% tension ---- */
+  function hbLoop(){
+    setTimeout(hbLoop,60000/(55+tension*55));
+    if(!ok()||silenced||tension<.45)return;thump(1);setTimeout(()=>thump(.7),170);
+  }
+
+  /* ---- ending-specific sound ---- */
+  function endDrone(){
+    if(!ctx)return;const t=ctx.currentTime,g=ctx.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.32,t+8);
+    [41.2,43.0,82.4].forEach(f=>{const o=ctx.createOscillator();o.type='sine';o.frequency.value=f;o.connect(g);o.start();endNodes.push(o)});
+    route(g,musicBus,.6,0);endNodes.push(g);
+  }
+  function stopEnd(){endNodes.forEach(n=>{try{if(n.stop)n.stop();else n.disconnect()}catch(e){}});endNodes=[]}
+
+  return{
+    init,
+    resume(){if(ctx&&ctx.state==='suspended')ctx.resume()},
+    suspend(){if(ctx&&ctx.state==='running')ctx.suspend();try{speechSynthesis.cancel()}catch(e){}},
+    setTension(v){tension=clamp(v,0,1);applyTension()},
+    silence(){silenced=true;applyTension()},
+    unsilence(){silenced=false;applyTension()},
+    reset(){stopEnd();silenced=false;tension=.06;applyTension()},
+    setMuted(m){muted=m;if(ctx)master.gain.setTargetAtTime(m?0:1,ctx.currentTime,.08);if(m){try{speechSynthesis.cancel()}catch(e){}}},
+    setMusic(v){musicVol=v;applyVol()},setSfx(v){sfxVol=v;applyVol()},
+    tick,click,stinger,staticBurst,whisperPhrase,boom,endDrone,thump
+  };
+})();
