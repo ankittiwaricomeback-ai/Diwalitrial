@@ -1,499 +1,153 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ARE YOU ALONE? | V2.0</title>
-
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>ARE YOU ALONE? — Dark Terminal V3.0</title>
 <style>
-:root {
-  --red:#ff1717;
-  --green:#35ff69;
-  --bg:#030504;
-}
-
-* {box-sizing:border-box;margin:0;padding:0}
-
-body {
-  background:var(--bg);
-  color:var(--green);
-  font-family:monospace;
-  min-height:100vh;
-  overflow:hidden;
-}
-
-body:after {
-  content:"";
-  position:fixed;
-  inset:0;
-  z-index:10;
-  pointer-events:none;
-  opacity:.13;
-  background:repeating-linear-gradient(
-    transparent 0px,
-    transparent 3px,
-    #fff 4px
-  );
-}
-
-.screen {
-  display:none;
-  min-height:100vh;
-  padding:20px;
-  justify-content:center;
-  align-items:center;
-  flex-direction:column;
-  text-align:center;
-}
-
-.active {display:flex}
-
-h1 {
-  font-size:clamp(35px,8vw,70px);
-  color:var(--red);
-  letter-spacing:4px;
-  text-shadow:0 0 20px red;
-  animation:flicker 3s infinite;
-}
-
-.terminal {
-  width:min(100%,650px);
-  background:#050a07;
-  border:1px solid #23633a;
-  padding:30px 20px;
-  margin-top:30px;
-  box-shadow:0 0 30px #102d19;
-}
-
-.subtitle {
-  color:var(--green);
-  letter-spacing:4px;
-  font-size:11px;
-  margin-top:15px;
-}
-
-button {
-  font-family:inherit;
-  padding:15px 25px;
-  margin:10px;
-  border:1px solid var(--green);
-  background:transparent;
-  color:var(--green);
-  cursor:pointer;
-  font-size:15px;
-}
-
-button:hover {
-  background:var(--green);
-  color:black;
-  box-shadow:0 0 20px var(--green);
-}
-
-.redbtn {
-  border-color:var(--red);
-  color:var(--red);
-}
-
-.redbtn:hover {
-  background:var(--red);
-  box-shadow:0 0 20px red;
-}
-
-.small {
-  color:#607b65;
-  font-size:11px;
-  margin-top:20px;
-}
-
-#question {
-  color:white;
-  font-size:clamp(20px,4vw,32px);
-  line-height:1.5;
-  min-height:110px;
-  display:grid;
-  place-items:center;
-}
-
-#number {
-  color:var(--red);
-  margin-bottom:30px;
-  letter-spacing:3px;
-}
-
-#bar {
-  height:3px;
-  width:0;
-  background:var(--red);
-  box-shadow:0 0 10px red;
-  transition:width .5s;
-}
-
-.progress {
-  width:100%;
-  background:#17231a;
-  margin-top:30px;
-}
-
-#status {
-  margin-top:20px;
-  color:#79917d;
-  font-size:11px;
-}
-
-#scareText {
-  color:var(--red);
-  font-size:clamp(27px,7vw,55px);
-  text-shadow:0 0 20px red;
-}
-
-.glitch {
-  animation:glitch .15s 4;
-}
-
-@keyframes glitch {
-  0%{transform:translate(0);filter:none}
-  25%{transform:translate(-7px,3px);filter:hue-rotate(90deg)}
-  50%{transform:translate(7px,-3px);filter:contrast(4)}
-  75%{transform:translate(-4px,2px)}
-  100%{transform:translate(0);filter:none}
-}
-
-@keyframes flicker {
-  0%,95%,100%{opacity:1}
-  96%{opacity:.3}
-  97%{opacity:1}
-  98%{opacity:.2}
-}
-
-#endingText {
-  color:white;
-  line-height:2;
-  margin-top:25px;
-}
-
-#endingTitle {
-  color:var(--red);
-  font-size:clamp(25px,6vw,42px);
-}
-
-#soundControl {
-  position:fixed;
-  top:10px;
-  right:10px;
-  z-index:20;
-  font-size:11px;
-  padding:9px;
-}
-
-.red {color:var(--red)}
-.green {color:var(--green)}
-
-</style>
-</head>
-
-<body>
-
-<button id="soundControl" onclick="toggleSound()">
-SOUND: ON
-</button>
-
-<!-- INTRO -->
-<section id="intro" class="screen active">
-
-<h1>ARE YOU ALONE?</h1>
-<div class="subtitle">UNKNOWN EXPERIMENT // VERSION 2.0</div>
-
-<div class="terminal">
-<p>> CONNECTION ESTABLISHED</p><br>
-<p>> UNKNOWN USER DETECTED</p><br>
-<p class="red">> THIS EXPERIMENT IS NOT A GAME.</p><br>
-<p>> 10 QUESTIONS. 4 POSSIBLE ENDINGS.</p><br>
-<p class="small">Fictional horror experience. No camera or microphone access.</p>
-</div>
-
-<button class="redbtn" onclick="startGame()">[ ENTER THE EXPERIMENT ]</button>
-<p class="small">HEADPHONES OPTIONAL</p>
-</section>
-
-
-<!-- GAME -->
-<section id="game" class="screen">
-<div class="subtitle">UNKNOWN TERMINAL // LIVE CONNECTION</div>
-
-<div class="terminal">
-<div id="number">QUESTION 01 / 10</div>
-<div id="question"></div>
-
-<div>
-<button onclick="answer('YES')">YES</button>
-<button onclick="answer('NO')">NO</button>
-</div>
-
-<div class="progress"><div id="bar"></div></div>
-<div id="status">SYSTEM NORMAL</div>
-</div>
-</section>
-
-
-<!-- HORROR EVENT -->
-<section id="scare" class="screen">
-<h1 id="scareText">SIGNAL LOST</h1>
-<div class="terminal">
-<p class="red" id="scareSub">UNKNOWN SIGNAL DETECTED</p>
-</div>
-</section>
-
-
-<!-- ENDING -->
-<section id="ending" class="screen">
-<h1>EXPERIMENT COMPLETE</h1>
-
-<div class="terminal">
-<p class="green">> CONNECTION TERMINATED</p>
-<br>
-<h2 id="endingTitle"></h2>
-<p id="endingText"></p>
-<br>
-<p class="small" id="endingCode"></p>
-</div>
-
-<button onclick="restart()">[ RESTART EXPERIMENT ]</button>
-</section>
-
-
-<script>
-let current=0;
-let answers=[];
-let sound=true;
-let audio;
-let busy=false;
-let questionSet=[];
-
-const baseQuestions=[
-"Are you alone in your room right now?",
-"Do you believe something can watch without being seen?",
-"Have you ever felt someone standing behind you?",
-"Are you afraid of complete silence?",
-"Would you answer an unknown voice calling your name?",
-"Do you believe every shadow has an explanation?",
-"Would you stay if this screen suddenly turned black?",
-"Are you certain nobody is watching this experiment?",
-"Did you notice anything strange about this terminal?",
-"Do you still believe you are alone?"
-];
-
-const specialQuestions=[
-"Why did you answer so quickly?",
-"You think you understand this experiment?",
-"Would you believe a message that appeared from nowhere?",
-"Do you trust the voice in this game?"
-];
-
-function show(id){
- document.querySelectorAll(".screen").forEach(x=>x.classList.remove("active"));
- document.getElementById(id).classList.add("active");
-}
-
-function initAudio(){
- if(!audio){
-  audio=new (window.AudioContext||window.webkitAudioContext)();
- }
- if(audio.state==="suspended")audio.resume();
-}
-
-function tone(freq,duration,type="sine",volume=.06){
- if(!sound||!audio)return;
- let o=audio.createOscillator();
- let g=audio.createGain();
- o.type=type;
- o.frequency.value=freq;
- g.gain.setValueAtTime(volume,audio.currentTime);
- g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+duration);
- o.connect(g);
- g.connect(audio.destination);
- o.start();
- o.stop(audio.currentTime+duration);
-}
-
-function staticSound(){
- tone(65,1.3,"sawtooth",.1);
- setTimeout(()=>tone(110,.5,"square",.06),150);
- setTimeout(()=>tone(42,1,"sawtooth",.08),300);
-}
-
-function whisper(){
- if(!sound)return;
- if(!("speechSynthesis" in window))return;
-
- speechSynthesis.cancel();
-
- const words=new SpeechSynthesisUtterance("I am behind you");
- words.rate=.75;
- words.pitch=.55;
- words.volume=.7;
- speechSynthesis.speak(words);
-}
-
-function toggleSound(){
- sound=!sound;
- document.getElementById("soundControl").textContent=
- "SOUND: "+(sound?"ON":"OFF");
- if(!sound && "speechSynthesis" in window)speechSynthesis.cancel();
-}
-
-function startGame(){
- initAudio();
- current=0;
- answers=[];
- questionSet=[...baseQuestions];
- show("game");
- display();
-}
-
-function display(){
- document.getElementById("number").textContent=
- "QUESTION "+String(current+1).padStart(2,"0")+" / 10";
-
- document.getElementById("question").textContent=
- questionSet[current];
-
- document.getElementById("bar").style.width=
- (current/10*100)+"%";
-
- document.getElementById("status").textContent=
- current>=6?"UNKNOWN SIGNAL DETECTED":"SYSTEM NORMAL";
-
- tone(260,.08);
-}
-
-function answer(value){
- if(busy)return;
- answers.push(value);
- current++;
-
- tone(180,.1);
-
- // Adaptive questions
- if(current===3){
-  questionSet[4]=value==="YES"
-   ?"Why are you not afraid of being watched?"
-   :"Why are you afraid of being watched?";
- }
-
- if(current===5){
-  questionSet[6]=value==="YES"
-   ?"You said you would stay. Are you sure?"
-   :"You wanted to leave. Why are you still here?";
- }
-
- if(current===4 || current===8){
-  smallGlitch();
-  return;
- }
-
- if(current===7){
-  bigScare();
-  return;
- }
-
- if(current>=10){
-  finish();
-  return;
- }
-
- display();
-}
-
-function smallGlitch(){
- busy=true;
- document.getElementById("game").classList.add("glitch");
- document.getElementById("status").textContent="DATA CORRUPTED";
- staticSound();
-
- setTimeout(()=>{
-  document.getElementById("game").classList.remove("glitch");
-  busy=false;
-  display();
- },1100);
-}
-
-function bigScare(){
- busy=true;
- show("scare");
-
- document.getElementById("scareText").textContent="SIGNAL LOST";
- document.getElementById("scareSub").textContent="RECONNECTING...";
-
- staticSound();
-
- setTimeout(()=>{
-  document.getElementById("scareText").textContent="I AM BEHIND YOU.";
-  document.getElementById("scareSub").textContent="DO NOT TURN AROUND.";
-  whisper();
-  staticSound();
- },1100);
-
- setTimeout(()=>{
-  document.getElementById("scareText").textContent="WHO IS THERE?";
- },2600);
-
- setTimeout(()=>{
-  busy=false;
-  show("game");
-  display();
- },4300);
-}
-
-function finish(){
- busy=true;
- show("ending");
-
- const yes=answers.filter(x=>x==="YES").length;
- const no=10-yes;
- const changed=answers.filter((x,i)=>i>0&&x!==answers[i-1]).length;
-
- let title;
- let message;
- let code;
-
- if(answers.every(x=>x==="YES")){
-  title="THE BELIEVER";
-  message="You trusted every question.<br><br>But trust is not the same as truth.<br><br><span class='red'>THE TERMINAL NEVER TOLD YOU WHO WAS ASKING.</span>";
-  code="ENDING 04 // BELIEVER";
- }else if(answers.every(x=>x==="NO")){
-  title="THE DENIER";
-  message="You refused everything.<br><br>Even the final warning.<br><br><span class='red'>SOME QUESTIONS HAVE NO SAFE ANSWER.</span>";
-  code="ENDING 03 // DENIER";
- }else if(yes>=7){
-  title="THE OBSERVER";
-  message="You noticed every warning.<br><br>Yet you continued.<br><br><span class='red'>THE EXPERIMENT WAS WAITING FOR YOU.</span>";
-  code="ENDING 02 // OBSERVER";
- }else if(changed>=5){
-  title="THE UNDECIDED";
-  message="Your answers kept changing.<br><br>Something about this experiment made you hesitate.<br><br><span class='red'>YOUR LAST ANSWER WAS NEVER RECORDED.</span>";
-  code="SECRET ENDING // UNKNOWN";
- }else{
-  title="THE UNKNOWN";
-  message="You completed all ten questions.<br><br>The terminal has one last message:<br><br><span class='red'>THANK YOU FOR LETTING ME IN.</span><br><br>END OF TRANSMISSION.";
-  code="ENDING 01 // UNKNOWN";
- }
-
- document.getElementById("endingTitle").textContent=title;
- document.getElementById("endingText").innerHTML=message;
- document.getElementById("endingCode").textContent=code;
-
- staticSound();
- busy=false;
-}
-
-function restart(){
- current=0;
- answers=[];
- busy=false;
- if("speechSynthesis" in window)speechSynthesis.cancel();
- show("intro");
-}
-</script>
-</body>
-</html>
+/* =========================================================
+   ARE YOU ALONE? — DARK TERMINAL V3.0
+   Styles: black base, terminal green (#36ff65), warning red (#ff1010),
+   dark grey panels, CRT scanlines, RGB split, glitch states.
+   ========================================================= */
+:root{--g:#36ff65;--r:#ff1010;--p1:#0b0b0b;--p2:#151515;--ln:#262626;--dim:#1b9a3d}
+/* "colour change" event: the whole interface turns red, warnings turn white */
+body.red{--g:#ff2a2a;--dim:#8a1a1a;--r:#ffffff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:var(--g);overflow:hidden;
+  font-family:"Courier New",Courier,ui-monospace,monospace;-webkit-tap-highlight-color:transparent}
+body{height:100vh;height:100dvh}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- main app column ---------- */
+#app{position:fixed;inset:0;margin:0 auto;max-width:880px;display:flex;flex-direction:column;background:#000;
+  border-left:1px solid var(--ln);border-right:1px solid var(--ln);animation:appflick 5s infinite;transition:opacity 1.2s}
+#app.dim{opacity:.22}
+#app.glitch{transform:translate(3px,-1px) skewX(1.2deg);filter:hue-rotate(35deg) contrast(1.5) saturate(1.6)}
+#app.glitch .ln,#app.glitch .brand{text-shadow:-3px 0 rgba(255,0,0,.9),3px 0 rgba(0,200,255,.9)}
+#app.shake{animation:shake .12s infinite}
+#app.flick{animation:hardflick .08s 5}
+@keyframes appflick{0%,100%{opacity:1}47%{opacity:1}48%{opacity:.86}49%{opacity:1}73%{opacity:.93}74%{opacity:1}}
+@keyframes hardflick{0%{opacity:1}50%{opacity:.15}100%{opacity:1}}
+@keyframes shake{0%{transform:translate(2px,1px)}25%{transform:translate(-3px,-1px)}50%{transform:translate(1px,-2px)}75%{transform:translate(-2px,2px)}100%{transform:translate(2px,0)}}
+
+/* ---------- HUD ---------- */
+#hud{background:var(--p1);border-bottom:1px solid var(--ln);padding:8px 10px 8px;padding-top:max(8px,env(safe-area-inset-top))}
+.hud-top{display:flex;justify-content:space-between;gap:8px;font-size:.72rem;letter-spacing:.12em;margin-bottom:6px}
+.brand i{font-style:normal;color:var(--dim)}
+#users.bad{color:var(--r);animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.2}}
+#prog{position:relative;height:16px;border:1px solid var(--ln);background:#050505;margin-bottom:8px}
+#progFill{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,var(--dim),var(--g));opacity:.75;transition:width .8s}
+#progTxt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:.62rem;letter-spacing:.3em;color:#fff;mix-blend-mode:difference}
+.ctrls{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.ctrls button{font-size:.68rem;padding:6px 2px;min-height:44px;letter-spacing:.06em}
+#audioPanel{margin-top:8px;padding:8px;border:1px solid var(--ln);background:var(--p2);display:grid;gap:8px}
+#audioPanel[hidden]{display:none}
+#audioPanel label{display:flex;align-items:center;gap:10px;font-size:.75rem;letter-spacing:.12em}
+#audioPanel input{flex:1;accent-color:var(--g);height:28px}
+
+/* ---------- terminal log ---------- */
+#log{flex:1;overflow-y:auto;padding:14px 14px 8px;font-size:clamp(14px,1.4vw + 10px,18px);line-height:1.5;
+  scrollbar-width:none;-webkit-overflow-scrolling:touch;cursor:default}
+#log::-webkit-scrollbar{display:none}
+.ln{white-space:pre-wrap;word-break:break-word;margin:0 0 .25em;
+  text-shadow:0 0 6px currentColor,-1px 0 rgba(255,0,0,.35),1px 0 rgba(0,160,255,.3)}
+.ln.typing::after{content:"█";animation:blink .7s steps(2) infinite}
+.ln.sys{color:var(--g)}
+.ln.log{color:var(--dim)}
+.ln.you{color:#9a9a9a;text-shadow:none}
+.ln.q{color:#eafff0;font-size:1.12em;margin-top:.7em}
+body.red .ln.q{color:#ffe6e6}
+.ln.warn{color:var(--r)}
+.ln.unk{color:var(--r);font-style:italic}
+
+/* ---------- answer panel ---------- */
+#ask{background:var(--p1);border-top:1px solid var(--ln);padding:10px 12px;padding-bottom:max(12px,env(safe-area-inset-bottom));position:relative}
+#qTimer{position:absolute;left:0;top:-2px;height:2px;width:100%;background:var(--r);opacity:0;transform-origin:left}
+#qTimer.show{opacity:1}
+.btns{display:flex;gap:12px}
+#bYes,#bNo{flex:1;font-size:1.25rem;min-height:60px}
+#bNo.locked{border-color:var(--r);color:var(--r);animation:blink .5s steps(2) infinite}
+#bReply{width:100%;margin-bottom:10px;border-color:var(--r);color:var(--r)}
+#bReply[hidden]{display:none}
+
+/* ---------- buttons ---------- */
+button{font:inherit;color:var(--g);background:var(--p2);border:1px solid var(--g);padding:10px 14px;min-height:44px;
+  cursor:pointer;letter-spacing:.08em;text-transform:uppercase;touch-action:manipulation;border-radius:0}
+@media (hover:hover){button:hover:not(:disabled){background:var(--g);color:#000}}
+button:active:not(:disabled){background:var(--g);color:#000}
+button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:2px}
+button:disabled{opacity:.3;cursor:not-allowed}
+
+/* ---------- overlays ---------- */
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:20px;background:#000}
+.ov.on{display:flex}
+#title{z-index:95}#pause{z-index:96;background:rgba(0,0,0,.92)}
+#ending{z-index:70;flex-direction:column;align-items:center;justify-content:flex-start;overflow-y:auto}
+#eFoot{width:100%;max-width:620px;padding-bottom:10vh}
+#warn{z-index:60;background:#150000;flex-direction:column}
+#intro{z-index:92;flex-direction:column}
+#introBox{max-width:620px;width:100%;text-align:left;font-size:clamp(15px,1.6vw + 10px,21px);line-height:1.7;min-height:50vh}
+.iline{margin:.5em 0;text-shadow:0 0 8px currentColor}
+.iline.red{color:var(--r);font-weight:bold;letter-spacing:.06em;text-shadow:-3px 0 rgba(0,255,255,.5),3px 0 rgba(255,0,0,.8)}
+.iline.cur::after{content:"█";animation:blink .7s steps(2) infinite}
+#bSkip{position:absolute;right:14px;bottom:max(14px,env(safe-area-inset-bottom));font-size:.75rem;opacity:.6}
+#signal{z-index:55;padding:0;background:#000}
+.box{max-width:560px;width:100%}
+#title h1{font-size:clamp(1.8rem,8vw,3.4rem);letter-spacing:.14em;margin:0 0 .3em;color:var(--r);
+  text-shadow:-3px 0 rgba(0,255,100,.7),3px 0 rgba(255,0,0,.7);animation:titleglitch 3s infinite}
+@keyframes titleglitch{0%,92%,100%{transform:none}93%{transform:translateX(5px) skewX(8deg)}95%{transform:translateX(-4px)}97%{transform:translateX(3px) skewX(-6deg)}}
+.sub{letter-spacing:.3em;font-size:.8rem;color:var(--dim);margin:0 0 1.6em}
+.warnbox{border:1px solid var(--r);color:var(--r);padding:12px;font-size:.82rem;line-height:1.5;text-align:left;margin:0 0 1em}
+.chk{display:flex;gap:10px;align-items:center;justify-content:center;margin:0 0 1.4em;font-size:.85rem}
+.chk input{width:22px;height:22px;accent-color:var(--g)}
+.tiny{font-size:.7rem;color:var(--dim);margin-top:1.4em;line-height:1.6}
+#bStart{font-size:1.1rem;padding:16px 20px;width:100%}
+
+/* signal-loss overlay */
+#sigCanvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;opacity:.85}
+.bars{position:absolute;inset:0;opacity:.25;background:linear-gradient(90deg,#aaa 0 14%,#aa0 0 28%,#0aa 0 42%,#0a0 0 56%,#a0a 0 70%,#a00 0 84%,#00a 0 100%)}
+#sigTxt{position:relative;color:#fff;font-size:clamp(1.2rem,6vw,2.4rem);letter-spacing:.3em;background:#000;padding:.4em .8em;border:2px solid #fff}
+
+/* final warning overlay */
+#warnTxt{font-size:clamp(2rem,11vw,5rem);color:var(--r);letter-spacing:.1em;margin:0;text-shadow:-4px 0 #0ff,4px 0 #f00;animation:shake .15s infinite}
+#warnSub{font-size:clamp(1rem,4vw,1.6rem);color:#fff;margin-top:1.2em;letter-spacing:.2em;min-height:2.4em}
+body.noflash #warnTxt,body.noflash #app.shake{animation:none}
+
+/* ending */
+#eBox{max-width:620px;width:100%;text-align:left;padding:10vh 0 2vh;font-size:clamp(15px,1.6vw + 10px,20px);line-height:1.6}
+.eline{opacity:0;transition:opacity 2.6s ease;margin:.7em 0;text-shadow:0 0 8px currentColor}
+.eline.show,.etitle.show,.emsg.show,.ewarn.show,.einfo.show{opacity:1}
+.ewarn{opacity:0;color:var(--r);font-weight:bold;letter-spacing:.12em;margin:1.6em 0;transition:opacity .2s;text-shadow:-3px 0 rgba(0,255,255,.6),3px 0 rgba(255,0,0,.8)}
+.emsg{opacity:0;color:#d8ffe0;margin:1.6em 0;font-style:italic;transition:opacity 3s ease;text-shadow:0 0 12px var(--g)}
+.etitle{opacity:0;text-align:center;font-size:clamp(1.5rem,7vw,3rem);letter-spacing:.22em;color:#fff;margin:1.4em 0 .5em;text-shadow:0 0 22px var(--r);transition:opacity 3s ease}
+.einfo{opacity:0;text-align:center;color:var(--dim);font-size:.8rem;letter-spacing:.2em;transition:opacity 2s;margin-bottom:1.4em}
+#bReplay{display:none;margin:0 auto;width:100%;max-width:340px;font-size:1.05rem;padding:14px}
+#bReplay.show{display:block}
+
+/* subliminal flash + hidden sigil */
+#flash{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;font-size:18vw;
+  color:var(--r);opacity:0;pointer-events:none;font-weight:bold;letter-spacing:.05em;text-align:center}
+#flash.on{opacity:.9}
+#sigil{position:fixed;z-index:65;display:none;font-size:2rem;min-height:56px;min-width:56px;padding:0;border:0;
+  background:transparent;color:var(--r);opacity:.22;text-shadow:0 0 10px var(--r)}
+#sigil.on{display:block;animation:sigil 2.2s infinite}
+#sigil.hit{opacity:1;color:#fff}
+@keyframes sigil{0%,100%{opacity:.08}50%{opacity:.32}}
+
+/* ---------- CRT effect layer (always on top, never blocks clicks) ---------- */
+#crt{position:fixed;inset:0;z-index:100;pointer-events:none;overflow:hidden}
+#crt::before{content:"";position:absolute;inset:0;
+  background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0,rgba(0,0,0,0) 2px,rgba(0,0,0,.34) 3px)}
+#crt::after{content:"";position:absolute;inset:0;
+  background:radial-gradient(ellipse at center,rgba(0,0,0,0) 52%,rgba(0,0,0,.88) 100%);animation:vflick 3.3s infinite}
+#roll{position:absolute;left:0;right:0;height:20%;top:-20%;
+  background:linear-gradient(to bottom,transparent,rgba(120,255,160,.07),transparent);animation:roll 7s linear infinite}
+@keyframes roll{to{top:110%}}
+@keyframes vflick{0%,100%{opacity:1}50%{opacity:.8}52%{opacity:1}}
+body.noflash #app,body.noflash #crt::after,body.noflash #roll,body.noflash #title h1,body.noflash #sigil.on{animation:none}
+body.noflash #sigil.on{opacity:.25}
+@media (prefers-reduced-motion:reduce){#roll{display:none}}
+       </style>
