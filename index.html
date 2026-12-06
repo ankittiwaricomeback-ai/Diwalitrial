@@ -637,3 +637,176 @@ const QUESTIONS=[
   r:(v,s)=>(A(s).alone&&A(s).alone!=='t'&&A(s).alone!==v)?'You changed your answer. That is the first honest thing you have done.':'Same answer as before. Different room.'},
 {id:'stay',ev:'final',t:'Will you stay until the end?',r:{y:'Thank you.',n:'Leaving was never one of the options.'}}
 ];
+/* contradictions between paired answers (drives the "Unknown" ending and adaptive questions) */
+function countContra(a){
+  let c=0;const is=(k,v)=>a[k]===v;
+  if(is('alone','y')&&is('near','y'))c++;
+  if(a.alone&&a.last&&a.alone!=='t'&&a.last!=='t'&&a.alone!==a.last)c++;
+  if(is('game','y')&&is('real','y'))c++;
+  if(is('stop','y')&&is('continue','y'))c++;
+  if(is('fear','n')&&is('leave','y'))c++;
+  return c;
+}
+
+/* ask one question: event -> typed question -> wait for answer / timeout -> reaction */
+async function ask(q){
+  if(q.ev)await EV[q.ev]();
+  const txt=typeof q.t==='function'?q.t(S):q.t;
+  await say(txt,'q',250);
+  setBtns(true);qLeft=QT;qActive=true;$('qTimer').classList.remove('show');
+  const h=mk();pendingAnswer=h;
+  const v=await h.p;                                    // 'y' | 'n' | 't' (timeout)
+  qActive=false;setBtns(false);$('qTimer').classList.remove('show');
+  S.answers[q.id]=v;S.idx++;
+  if(v==='y')S.yes++;else if(v==='n')S.no++;else S.timeouts++;
+  note('SUBJECT > '+(v==='y'?'YES':v==='n'?'NO':'[NO RESPONSE]'),'you');
+  S.contra=countContra(S.answers);
+  setTension(.06+.9*Math.min(1,S.idx/S.total));setProg(Math.min(.98,S.idx/S.total));
+  AE.click();
+  let r;
+  if(v==='t')r=pick(['NO RESPONSE LOGGED. THE TERMINAL WAITED.','Silence is also an answer.','You hesitated. It noticed.']);
+  else r=typeof q.r==='function'?q.r(v,S):(q.r&&q.r[v]);
+  if(r)await say(r,'sys',350);
+  await wait(rnd(300,700));
+}
+
+/* =====================================================================
+   5. SCRIPTED HORROR EVENTS (all local; no real device access)
+   ===================================================================== */
+const EV={
+  /* 1. Screen temporarily loses signal */
+  async signal(){await signalLoss(false)},
+  async signalLong(){await signalLoss(true)},
+  /* 2. Terminal displays corrupted text */
+  async corrupt(){
+    await say('RUNNING INTEGRITY CHECK ...','sys',300);
+    AE.staticBurst(1.8,.28);AE.stinger(.5);
+    const ls=[...log.querySelectorAll('.ln')].slice(-8);
+    for(let k=0;k<14;k++){ls.forEach(l=>{if(l.dataset.t)l.textContent=garble(l.dataset.t,.08+k*.05)});if(k%3===0)glitchNow(120);await wait(110)}
+    ls.forEach(l=>{if(l.dataset.t)l.textContent=l.dataset.t});
+    const d=note(zalgo('RECOVERED FRAGMENT: it has been reading over your shoulder'),'warn');d.dataset.t=d.textContent;
+    await wait(1400);
+  },
+  /* 3. A mysterious message appears */
+  async message(){
+    AE.thump(1.4);
+    await say('TRANSMISSION INTERCEPTED // SOURCE: UNKNOWN','warn',500);
+    await say('SUBJECT 6 ANSWERED THIS SAME QUESTION AT 03:14.','unk',500);
+    await say('SUBJECT 6 DID NOT LEAVE THE SESSION.','unk',900);
+  },
+  /* 5. The interface changes colour temporarily */
+  async color(){
+    AE.stinger(.7);document.body.classList.add('red');flick();
+    await say('INTERFACE INTEGRITY: COMPROMISED','warn',300);
+    await say('colour profile overwritten by an unknown process.','sys',300);
+    wait(7000).then(()=>{document.body.classList.remove('red');flick();note('colour profile restored. it remembers the red.','sys')}).catch(()=>{});
+  },
+  /* 4. A synthetic voice whispers "I am behind you." */
+  async whisper(){
+    app.classList.add('dim');await wait(900);
+    AE.whisperPhrase('I am behind you.');
+    await wait(2800);app.classList.remove('dim');glitchNow(260);AE.staticBurst(.5,.3);
+    await say('AUDIO INPUT DEVICES ATTACHED TO THIS TERMINAL: 0','log',700);
+    await say('...then who said that?','warn',700);
+  },
+  /* 6. A fictional unknown user appears in the terminal log */
+  async unknownUser(){
+    users.textContent='USERS: 2';users.classList.add('bad');AE.stinger(.6);
+    await say('[LOG] USER_0x3F JOINED SESSION','warn',400);
+    await say('[LOG] USER_0x3F ORIGIN: NOT FOUND','log',500);
+    await say('0x3F > i have been here the whole time.','unk',700);
+    const h=mk();bReply.hidden=false;bReply.textContent='[ Reply to 0x3F ]';
+    bReply.onclick=()=>{h.res(true)};
+    const got=await Promise.race([h.p,wait(9000).then(()=>false)]);
+    bReply.hidden=true;
+    if(got){S.replied=true;AE.click();note('SUBJECT > who are you','you');await wait(800);
+      await say('0x3F > someone who answered once.','unk',600);await say('0x3F > stay until the end.','unk',700)}
+    else await say('0x3F > ...ignored. that is fine. i am patient.','unk',700);
+    await say('something in a corner of this screen is looking back.','log',500);
+    wait(2500).then(spawnSigil).catch(()=>{});
+  },
+  /* Extra scare: the NO option is taken away for a few seconds */
+  async lockNo(){
+    noLock=true;bNo.classList.add('locked');bNo.textContent='[ LOCKED ]';AE.stinger(.4);
+    await say('OPTION "NO" IS TEMPORARILY UNAVAILABLE.','warn',400);
+    wait(7000).then(()=>{noLock=false;bNo.classList.remove('locked');bNo.textContent='No [N]';setBtns(!!pendingAnswer);
+      note('option restored. you were free to leave all along. were you?','sys')}).catch(()=>{});
+  },
+  /* 7. The system displays an unexpected final warning */
+  async final(){
+    setTension(1);AE.stinger(1.3);AE.staticBurst(1.5,.4);shake(3000);
+    const w=$('warn'),wt=$('warnTxt'),ws=$('warnSub');w.classList.add('on');wt.textContent='';ws.textContent='';
+    await reveal(wt,'FINAL WARNING',10,90);await wait(900);
+    await reveal(ws,'DO NOT LOOK AWAY.',8,90);await wait(1800);
+    AE.stinger(.8);await reveal(ws,'IT IS NO LONGER BEHIND YOU.',10,80);await wait(2200);
+    w.classList.remove('on');glitchNow(300);
+    await say('SESSION LOCKED.','warn',500);await say('REMAINING QUESTIONS: 1','warn',900);
+  }
+};
+
+async function signalLoss(long){
+  AE.staticBurst(2.2,.4);AE.stinger(.6);
+  const sig=$('signal'),tx=$('sigTxt');sig.classList.add('on');sigOn=true;tx.textContent='NO SIGNAL';
+  await wait(long?2300:1500);
+  if(long){tx.textContent='RE-ESTABLISHING LINK ...';await wait(1800)}
+  sig.classList.remove('on');sigOn=false;flick();
+  if(long){await say('SIGNAL RESTORED. 4 MINUTES UNACCOUNTED FOR.','warn',700)}
+  else await say('...link restored. Did you notice anything while it was gone?','sys',500);
+}
+
+/* hidden sigil: appears briefly in a random corner. Clicking it is a hidden condition for the secret ending */
+async function spawnSigil(){
+  const sg=$('sigil');sg.style.left=pick(['5%','84%']);sg.style.top=pick(['16%','68%']);
+  sg.classList.remove('hit');sg.classList.add('on');
+  await wait(7500);sg.classList.remove('on');
+}
+$('sigil').onclick=()=>{
+  const sg=$('sigil');if(!sg.classList.contains('on')||sg.classList.contains('hit'))return;
+  S.foundSigil=true;sg.classList.add('hit');AE.stinger(.4);note('◈ it noticed you looking.','warn');
+  setTimeout(()=>sg.classList.remove('on'),700);
+};
+
+/* =====================================================================
+   6. BOOT, ENDINGS & FINALE
+   ===================================================================== */
+let introDone=false,introSkip=false;
+/* Cinematic opening: black screen, horror sound, typed story about the (fictional) missing creator. Skippable. */
+async function intro(){
+  if(introDone)return;introDone=true;introSkip=false;
+  const ov=$('intro'),bx=$('introBox');bx.innerHTML='';ov.classList.add('on');
+  setTension(.4);await wait(1800);if(!introSkip)AE.boom();
+  const L=[
+    {t:'This game was created by Ankit Tiwari.'},
+    {t:'He has not been found for 10 years.',red:1,fx:'stinger'},
+    {t:'Last known location: SUBLEVEL 07.',fx:'static'},
+    {t:'The only thing recovered was this terminal.'},
+    {t:'It was still running.',fx:'whisper'},
+    {t:'It was still asking questions.',red:1,fx:'stinger'},
+    {t:'(A work of fiction. Nothing here is real.)',dim:1}
+  ];
+  for(const l of L){
+    if(introSkip)break;
+    const d=document.createElement('div');d.className='iline cur'+(l.red?' red':'');if(l.dim)d.style.opacity='.5';bx.appendChild(d);
+    if(l.fx==='stinger'){AE.stinger(.9);glitchNow(250)}
+    if(l.fx==='static')AE.staticBurst(1.2,.3);
+    if(l.fx==='whisper')AE.whisperPhrase('Do not look for me.');
+    for(let i=1;i<=l.t.length&&!introSkip;i++){d.textContent=l.t.slice(0,i);if(i%2===0)AE.tick();await wait(48)}
+    d.textContent=l.t;d.classList.remove('cur');sr.textContent=l.t;
+    for(let k=0;k<(l.fx==='whisper'?30:16)&&!introSkip;k++)await wait(100);
+  }
+  if(!introSkip){AE.staticBurst(1.5,.45);AE.stinger(1.1);glitchNow(400);await wait(1200)}
+  ov.classList.remove('on');flick();await wait(400);
+}
+async function boot(){
+  const L=[['DARK TERMINAL V3.0  //  SUBLEVEL 07','sys'],['initialising core ............ OK','log'],['mounting /dev/experiment_07 .... OK','log'],
+    ['camera ...................... NOT ATTACHED','log'],['microphone .................. NOT ATTACHED','log'],['personal files .............. NOT ACCESSED','log'],
+    ['this session is local. nothing leaves this screen.','log'],['AUTHOR: ANKIT TIWARI ........ STATUS: MISSING (10 YEARS)','log'],['','sys']];
+  for(const [t,c] of L)await say(t,c,160);
+  await wait(900);AE.staticBurst(.6,.2);glitchNow(220);
+  await say('EXPERIMENT 07: "ARE YOU ALONE?"','warn',700);
+  await say('A subject has been detected.','sys');
+  await say('Answer honestly. The terminal can tell.','sys');
+  await say('Use the YES / NO controls below. Do not take too long.','sys',800);
+  await say('BEGINNING IN 3 ... 2 ... 1 ...','sys',700);
+  AE.stinger(.5);
+   }
