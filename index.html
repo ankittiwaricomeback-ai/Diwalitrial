@@ -232,4 +232,131 @@ body.noflash #sigil.on{opacity:.25}
 <div id="flash" aria-hidden="true"></div>
 <button id="sigil" type="button" aria-label="A faint symbol in the corner of the screen">⌬</button>
 <div id="crt" aria-hidden="true"><div id="roll"></div></div>
-   
+
+   <script>
+/* =====================================================================
+   ARE YOU ALONE? — DARK TERMINAL V3.0
+   Single-file game. Sections:
+     1. Helpers
+     2. Audio engine (100% synthesised with WebAudio — no audio files)
+     3. Game core: timers, typing, glitch effects
+     4. Question data (adaptive)
+     5. Scripted horror events
+     6. Endings + finale
+     7. UI wiring
+   Nothing here touches camera, microphone, files, location or network.
+   ===================================================================== */
+(()=>{'use strict';
+
+/* ---------- 1. HELPERS ---------- */
+const $=id=>document.getElementById(id);
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+class Abort extends Error{}                       // thrown into old flows when the game restarts
+
+/* =====================================================================
+   2. AUDIO ENGINE
+   Layers: sub/drone, dissonant pad, high shimmer, wind (music bus);
+   metal clangs, creaks, static, breaths, whispers, heartbeat, stingers (sfx bus).
+   Music and effects have independent volume nodes + a reverb each.
+   ===================================================================== */
+const AE=(()=>{
+  let ctx=null,master,comp,musicBus,sfxBus,revBuf,white,brown;
+  let musicVol=.7,sfxVol=.8,muted=false,tension=.06,silenced=false;
+  let droneF,droneG,padG,shimG,windG;
+  let endNodes=[];
+
+  const ok=()=>ctx&&ctx.state==='running';
+
+  /* Build a synthetic reverb impulse response (decaying stereo noise) */
+  function impulse(sec,decay){
+    const len=Math.floor(ctx.sampleRate*sec);
+    const b=ctx.createBuffer(2,len,ctx.sampleRate);
+    for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,decay)}
+    return b;
+  }
+  /* A bus = volume gain + its own convolution reverb, both feeding master */
+  function mkBus(){
+    const g=ctx.createGain(),cv=ctx.createConvolver(),send=ctx.createGain();
+    cv.buffer=revBuf;send.connect(cv);cv.connect(g);g.connect(master);
+    return {g,send};
+  }
+  /* Connect a node to a bus with optional wet (reverb) amount and stereo pan */
+  function route(n,bus,wet,pan){
+    let o=n;
+    if(pan&&ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.value=pan;n.connect(p);o=p}
+    o.connect(bus.g);
+    if(wet>0){const w=ctx.createGain();w.gain.value=wet;o.connect(w);w.connect(bus.send)}
+  }
+  function makeNoise(isBrown){
+    const len=Math.floor(ctx.sampleRate*3),b=ctx.createBuffer(1,len,ctx.sampleRate),d=b.getChannelData(0);
+    let l=0;for(let i=0;i<len;i++){const w=Math.random()*2-1;if(isBrown){l=(l+.02*w)/1.02;d[i]=l*3.5}else d[i]=w}
+    return b;
+  }
+  const noiseSrc=(buf)=>{const s=ctx.createBufferSource();s.buffer=buf;s.loop=true;return s};
+  /* quick attack/decay envelope */
+  function env(g,t,a,peak,d){g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(.0001,t);
+    g.gain.linearRampToValueAtTime(peak,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+d)}
+
+  function init(){
+    if(ctx)return;
+    const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+    ctx=new AC();
+    master=ctx.createGain();master.gain.value=0;
+    comp=ctx.createDynamicsCompressor();comp.threshold.value=-20;comp.knee.value=20;comp.ratio.value=8;comp.attack.value=.01;comp.release.value=.3;
+    master.connect(comp);comp.connect(ctx.destination);
+    revBuf=impulse(3.8,2.4);
+    musicBus=mkBus();sfxBus=mkBus();
+    white=makeNoise(false);brown=makeNoise(true);
+    applyVol();startMusic();
+    // smooth 4-second fade-in of the whole mix
+    const t=ctx.currentTime;master.gain.setValueAtTime(0,t);master.gain.linearRampToValueAtTime(muted?0:1,t+4);
+    ambLoop();hbLoop();
+  }
+
+  /* ---- continuous music layers ---- */
+  function startMusic(){
+    // Drone: detuned saws + triangle + sub through a resonant low-pass whose cutoff breathes
+    droneF=ctx.createBiquadFilter();droneF.type='lowpass';droneF.frequency.value=170;droneF.Q.value=5;
+    droneG=ctx.createGain();droneG.gain.value=0;
+    [[36.71,'sawtooth',0],[36.71,'sawtooth',11],[55,'triangle',-6],[73.42,'sawtooth',5],[27.5,'sine',0]].forEach(([f,ty,d])=>{
+      const o=ctx.createOscillator();o.type=ty;o.frequency.value=f;o.detune.value=d;o.connect(droneF);o.start()});
+    droneF.connect(droneG);route(droneG,musicBus,.45,0);
+    const lfo=ctx.createOscillator(),lg=ctx.createGain();lfo.frequency.value=.06;lg.gain.value=70;lfo.connect(lg);lg.connect(droneF.frequency);lfo.start();
+
+    // Dissonant pad (minor-2nd beating) with slow tremolo; fades in with tension
+    padG=ctx.createGain();padG.gain.value=0;
+    [233.08,246.94,349.23].forEach(f=>{
+      const o=ctx.createOscillator(),g=ctx.createGain(),tl=ctx.createOscillator(),tg=ctx.createGain();
+      o.type='sine';o.frequency.value=f;g.gain.value=.5;tl.frequency.value=rnd(.1,.35);tg.gain.value=.35;
+      tl.connect(tg);tg.connect(g.gain);tl.start();o.connect(g);g.connect(padG);o.start()});
+    route(padG,musicBus,.9,0);
+
+    // High, wavering shimmer — only audible at high tension
+    shimG=ctx.createGain();shimG.gain.value=0;
+    const so=ctx.createOscillator(),vib=ctx.createOscillator(),vg=ctx.createGain();
+    so.frequency.value=1567.98;vib.frequency.value=5.3;vg.gain.value=14;vib.connect(vg);vg.connect(so.frequency);vib.start();
+    so.connect(shimG);so.start();route(shimG,musicBus,1,.3);
+
+    // Wind: brown noise through a wandering band-pass, with slow gusting
+    const w=noiseSrc(brown),wf=ctx.createBiquadFilter();wf.type='bandpass';wf.frequency.value=380;wf.Q.value=1.3;
+    windG=ctx.createGain();windG.gain.value=.1;
+    const wl=ctx.createOscillator(),wlg=ctx.createGain();wl.frequency.value=.08;wlg.gain.value=220;wl.connect(wlg);wlg.connect(wf.frequency);wl.start();
+    const gl=ctx.createOscillator(),glg=ctx.createGain();gl.frequency.value=.13;glg.gain.value=.05;gl.connect(glg);glg.connect(windG.gain);gl.start();
+    w.connect(wf);wf.connect(windG);route(windG,musicBus,.5,0);w.start();
+    applyTension();
+  }
+  /* Map the 0..1 tension value onto the music layers */
+  function applyTension(){
+    if(!ctx)return;const t=ctx.currentTime,k=silenced?0:1,T=tension;
+    droneF.frequency.setTargetAtTime(150+T*600,t,1.5);
+    droneG.gain.setTargetAtTime(k*(.2+.16*T),t,silenced?1:2);
+    padG.gain.setTargetAtTime(k*T*.1,t,2);
+    shimG.gain.setTargetAtTime(k*Math.max(0,T-.4)*.02,t,2);
+    windG.gain.setTargetAtTime(k*(.1+.06*T),t,2);
+  }
+  function applyVol(){
+    if(!ctx)return;const t=ctx.currentTime;
+    musicBus.g.gain.setTargetAtTime(musicVol,t,.05);sfxBus.g.gain.setTargetAtTime(sfxVol,t,.05);
+  }
