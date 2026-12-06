@@ -810,3 +810,150 @@ async function boot(){
   await say('BEGINNING IN 3 ... 2 ... 1 ...','sys',700);
   AE.stinger(.5);
    }
+
+
+
+
+      const ENDINGS={
+  observer:{title:'THE OBSERVER',
+    lines:['You answered every question.','You looked into every dark corner of the room.','You were never the subject.','You were the instrument.','The experiment measured what happens to someone who watches for long enough.'],
+    warn:'OBSERVER STATUS: PERMANENT',msg:'THANK YOU FOR WATCHING. SOMETHING WATCHED BACK.'},
+  denier:{title:'THE DENIER',
+    lines:['You said no to almost everything.','No. Not me. Not here. Not real.','Denial is a door that only opens inward.','It is still shut.','It does not need to be open.'],
+    warn:'SUBJECT RESPONSE: REFUSED',msg:'WE HAVE STOPPED ASKING. WE ARE ONLY WAITING.'},
+  unknown:{title:'THE UNKNOWN',
+    lines:['Your answers contradicted themselves.','Your pattern would not hold.','We could not read you.','Either you lied to us,','or something else was answering.'],
+    warn:'IDENTITY: UNRESOLVED',msg:'WHO WAS AT THE KEYBOARD?'},
+  forgotten:{title:'THE FORGOTTEN EXPERIMENT',
+    lines:['You stopped answering.','The terminal waited.','Years of waiting. Dust between the keys.','No one is coming to end this session.','No one remembers who began it.'],
+    warn:'SESSION TIMEOUT: ∞',msg:'PLEASE. DO NOT LET IT BE FORGOTTEN AGAIN.'},
+  secret:{title:'THE SECRET ENDING',
+    lines:['You found the mark in the corner.','You answered the one that was not ours.','0x3F was never an intruder.','0x3F was the first subject.','You stayed.'],
+    warn:'SUBJECT 0x3F: RELEASED // SUBJECT YOU: ACTIVE',msg:'THANK YOU FOR STAYING. NOW SOMEONE CAN LEAVE.'}
+};
+/* Choose ending from answer patterns + hidden conditions */
+function pickEnding(){
+  const a=S.answers,tot=S.yes+S.no,ratio=tot?S.yes/tot:.5;
+  if(S.foundSigil&&S.replied&&a.stay==='y')return'secret';   // hidden: found sigil + replied to 0x3F + stayed
+  if(S.timeouts>=4)return'forgotten';                         // hidden: kept letting questions time out
+  if(S.contra>=3)return'unknown';                             // contradicted yourself repeatedly
+  if(ratio>=.62)return'observer';                             // accepted/affirmed almost everything
+  if(ratio<=.38)return'denier';                               // rejected almost everything
+  return'unknown';
+}
+function markFound(id){
+  try{const k='ayal_endings',f=JSON.parse(localStorage.getItem(k)||'[]');if(!f.includes(id))f.push(id);localStorage.setItem(k,JSON.stringify(f));return f.length}
+  catch(e){return 1}
+}
+
+async function finish(){
+  setBtns(false);
+  await say('SESSION COMPLETE.','sys',500);await say('COMPILING SUBJECT PROFILE ...','sys',300);
+  setProg(1);AE.stinger(.8);
+  const d=addLine('warn');await reveal(d,'CLASSIFICATION: ██████████',16,110);d.dataset.t=d.textContent;await wait(900);
+  glitchNow(500);AE.staticBurst(2,.5);await wait(1500);
+  await runEnding();
+}
+
+/* Cinematic finale: black → silence → deep drone → slowly appearing green text → red corrupted warning → message → title → replay */
+async function runEnding(){
+  const id=pickEnding(),e=ENDINGS[id],count=markFound(id);
+  document.body.classList.remove('red');
+  const box=$('eBox');box.innerHTML='';$('ending').classList.add('on');$('ending').scrollTop=0;
+  AE.silence();                                              // music fades to nothing
+  await wait(2800);                                          // pure black + silence
+  AE.endDrone();                                             // deep atmospheric sound
+  for(const l of e.lines){
+    const d=document.createElement('div');d.className='eline';d.textContent=l;box.appendChild(d);
+    void d.offsetWidth;d.classList.add('show');await wait(2800);
+  }
+  await wait(1200);
+  const w=document.createElement('div');w.className='ewarn';box.appendChild(w);w.classList.add('show');
+  AE.stinger(1.2);AE.staticBurst(1.6,.4);shake(900);
+  for(let k=0;k<20;k++){w.textContent=k<16?zalgo(garble(e.warn,.5-k*.03)):e.warn;await wait(110)}   // red corrupted warning
+  await wait(1800);
+  const m=document.createElement('div');m.className='emsg';m.textContent=e.msg;box.appendChild(m);void m.offsetWidth;m.classList.add('show');
+  await wait(4200);
+  const t=document.createElement('div');t.className='etitle';t.textContent=e.title;box.appendChild(t);void t.offsetWidth;t.classList.add('show');
+  AE.boom();document.title=e.title+' — ARE YOU ALONE?';
+  await wait(3200);
+  const info=document.createElement('div');info.className='einfo';info.textContent='ENDINGS FOUND: '+count+' / 5';box.appendChild(info);void info.offsetWidth;info.classList.add('show');
+  const b=$('bReplay');b.classList.add('show');b.focus();
+  $('ending').scrollTop=$('ending').scrollHeight;
+}
+
+/* =====================================================================
+   7. RUN CONTROL & UI WIRING
+   ===================================================================== */
+async function runGame(){
+  try{
+    setTension(.06);await intro();setTension(.06);await boot();
+    for(const q of QUESTIONS){if(q.cond&&!q.cond(S))continue;await ask(q)}
+    await finish();
+  }catch(e){if(!(e instanceof Abort))console.error(e)}
+}
+function resetVisuals(){
+  document.body.classList.remove('red');app.className='';app.removeAttribute('style');
+  ['signal','warn','ending','pause','intro'].forEach(i=>$(i).classList.remove('on'));
+  $('sigil').classList.remove('on','hit');sigOn=false;noLock=false;bNo.classList.remove('locked');bNo.textContent='No [N]';
+  bReply.hidden=true;users.textContent='USERS: 1';users.classList.remove('bad');$('flash').classList.remove('on');
+  const b=$('bReplay');b.classList.remove('show');$('qTimer').classList.remove('show');document.title='ARE YOU ALONE? — Dark Terminal V3.0';
+  $('bPause').textContent='Pause';$('bPause').setAttribute('aria-pressed','false');
+}
+/* (Re)start a run: abort every old async flow, reset state, begin boot sequence */
+function startRun(){
+  [...pend].forEach(h=>h.rej(new Abort()));pend.clear();timers=[];pendingAnswer=null;qActive=false;
+  paused=false;resetVisuals();S=newState();log.innerHTML='';sr.textContent='';setProg(0);setBtns(false);
+  AE.resume();AE.reset();runGame();
+}
+function answer(v){
+  if(!pendingAnswer||paused)return;if(v==='n'&&noLock)return;
+  const h=pendingAnswer;pendingAnswer=null;h.res(v);
+}
+function setPaused(p){
+  if(!started||p===paused)return;paused=p;$('pause').classList.toggle('on',p);
+  $('bPause').textContent=p?'Resume':'Pause';$('bPause').setAttribute('aria-pressed',String(p));
+  if(p){AE.suspend();S.pauses++;$('bResume').focus()}else{AE.resume();(bNo.disabled?bYes:bNo).blur()}
+}
+function toggleMute(){
+  const m=$('bMute').getAttribute('aria-pressed')!=='true';
+  $('bMute').setAttribute('aria-pressed',String(m));$('bMute').textContent=m?'Sound: Off':'Sound: On';AE.setMuted(m);
+}
+
+$('bStart').onclick=()=>{
+  noflash=$('chkFlash').checked;document.body.classList.toggle('noflash',noflash);
+  AE.init();AE.resume();$('title').classList.remove('on');started=true;startRun();
+};
+bYes.onclick=()=>answer('y');bNo.onclick=()=>answer('n');
+$('bPause').onclick=()=>setPaused(!paused);$('bResume').onclick=()=>setPaused(false);
+$('bMute').onclick=toggleMute;
+$('bAudio').onclick=()=>{const p=$('audioPanel'),open=p.hidden;p.hidden=!open;$('bAudio').setAttribute('aria-expanded',String(open))};
+$('vMusic').oninput=e=>AE.setMusic(e.target.value/100);
+$('vSfx').oninput=e=>AE.setSfx(e.target.value/100);
+/* Restart needs a second tap within 3s to avoid accidents */
+let rsT=null;
+$('bRestart').onclick=()=>{
+  if(!started)return;const b=$('bRestart');
+  if(rsT){clearTimeout(rsT);rsT=null;b.textContent='Restart';startRun();return}
+  b.textContent='Sure?';rsT=setTimeout(()=>{rsT=null;b.textContent='Restart'},3000);
+};
+$('bReplay').onclick=startRun;
+$('bSkip').onclick=()=>{introSkip=true};
+log.addEventListener('pointerdown',()=>{skipType=true});         // tap to skip the current typing
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&started)setPaused(true)});
+window.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey||!started)return;
+  const k=e.key.toLowerCase();
+  if(k==='p'){setPaused(!paused)}
+  else if(k==='m'){toggleMute()}
+  else if(k==='y'&&document.activeElement.tagName!=='INPUT'){answer('y')}
+  else if(k==='n'&&document.activeElement.tagName!=='INPUT'){answer('n')}
+});
+/* respect the OS "reduce motion" setting by pre-ticking the reduced-flashing option */
+if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)$('chkFlash').checked=true;
+try{speechSynthesis.getVoices()}catch(e){}                       // warm up voice list
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
