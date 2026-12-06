@@ -151,3 +151,85 @@ body.noflash #app,body.noflash #crt::after,body.noflash #roll,body.noflash #titl
 body.noflash #sigil.on{opacity:.25}
 @media (prefers-reduced-motion:reduce){#roll{display:none}}
        </style>
+   </head>
+<body>
+
+<!-- ================= MAIN TERMINAL ================= -->
+<div id="app">
+  <header id="hud">
+    <div class="hud-top">
+      <span class="brand">ARE YOU ALONE? <i>// DARK TERMINAL V3.0</i></span>
+      <span id="users">USERS: 1</span>
+    </div>
+    <div id="prog" role="progressbar" aria-label="Session progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div id="progFill"></div><span id="progTxt">ANALYSIS</span>
+    </div>
+    <div class="ctrls">
+      <button id="bPause" type="button" aria-pressed="false">Pause</button>
+      <button id="bMute" type="button" aria-pressed="false">Sound: On</button>
+      <button id="bAudio" type="button" aria-expanded="false" aria-controls="audioPanel">Mix</button>
+      <button id="bRestart" type="button">Restart</button>
+    </div>
+    <div id="audioPanel" hidden>
+      <label>MUSIC <input id="vMusic" type="range" min="0" max="100" value="70" aria-label="Music volume"></label>
+      <label>EFFECTS <input id="vSfx" type="range" min="0" max="100" value="80" aria-label="Sound effects volume"></label>
+    </div>
+  </header>
+
+  <!-- visual log (aria-hidden because it types char-by-char; the .sr region below announces finished lines) -->
+  <main id="log" aria-hidden="true"></main>
+  <div id="sr" class="sr" role="log" aria-live="polite"></div>
+
+  <footer id="ask">
+    <div id="qTimer"></div>
+    <button id="bReply" type="button" hidden>[ Reply ]</button>
+    <div class="btns">
+      <button id="bYes" type="button" disabled aria-label="Answer yes">Yes [Y]</button>
+      <button id="bNo" type="button" disabled aria-label="Answer no">No [N]</button>
+    </div>
+  </footer>
+</div>
+
+<!-- ================= OVERLAYS ================= -->
+<div id="title" class="ov on" role="dialog" aria-modal="true" aria-labelledby="tTitle">
+  <div class="box">
+    <h1 id="tTitle">ARE YOU ALONE?</h1>
+    <p class="sub">DARK TERMINAL V3.0 // EXPERIMENT 07</p>
+    <p class="warnbox">⚠ Contains flickering effects, sudden loud sounds and unsettling themes. Headphones recommended, volume low to start.
+      Everything is scripted locally in this page: no camera, microphone, files, location or personal data is accessed.
+      The only device value read is your local clock time, shown on screen and never sent anywhere.</p>
+    <label class="chk"><input type="checkbox" id="chkFlash"> Reduce flashing &amp; screen shake</label>
+    <button id="bStart" type="button">[ Enter terminal ]</button>
+    <p class="tiny">A fictional horror story created by Ankit Tiwari.<br>All events in the story are fiction.</p>
+    <p class="tiny">Keys: Y / N answer · P pause · M mute<br>Tap the text to skip typing.</p>
+  </div>
+</div>
+
+<div id="pause" class="ov" role="dialog" aria-modal="true" aria-label="Paused">
+  <div class="box">
+    <h2 style="letter-spacing:.3em">SESSION SUSPENDED</h2>
+    <p class="sub">it is still here.</p>
+    <button id="bResume" type="button" style="width:100%;font-size:1.1rem">[ Resume ]</button>
+  </div>
+</div>
+
+<div id="intro" class="ov" role="region" aria-label="Introduction">
+  <div id="introBox"></div>
+  <button id="bSkip" type="button">Skip intro &raquo;</button>
+</div>
+
+<div id="signal" class="ov" aria-hidden="true">
+  <canvas id="sigCanvas" width="160" height="90"></canvas><div class="bars"></div><div id="sigTxt">NO SIGNAL</div>
+</div>
+
+<div id="warn" class="ov" aria-hidden="true"><h2 id="warnTxt"></h2><div id="warnSub"></div></div>
+
+<div id="ending" class="ov" aria-live="polite">
+  <div id="eBox"></div>
+  <div id="eFoot"><button id="bReplay" type="button">[ Run experiment again ]</button></div>
+</div>
+
+<div id="flash" aria-hidden="true"></div>
+<button id="sigil" type="button" aria-label="A faint symbol in the corner of the screen">⌬</button>
+<div id="crt" aria-hidden="true"><div id="roll"></div></div>
+   
