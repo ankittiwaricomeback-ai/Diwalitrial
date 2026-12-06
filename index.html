@@ -480,3 +480,160 @@ const AE=(()=>{
     tick,click,stinger,staticBurst,whisperPhrase,boom,endDrone,thump
   };
 })();
+
+   /* =====================================================================
+   3. GAME CORE
+   ===================================================================== */
+const log=$('log'),sr=$('sr'),app=$('app'),bYes=$('bYes'),bNo=$('bNo'),bReply=$('bReply'),users=$('users');
+const QT=30000;                                   // ms allowed per question before "no response"
+let started=false,paused=false,noflash=false,noLock=false;
+let timers=[],pendingAnswer=null,qLeft=0,qActive=false,ambLeft=6000,sigOn=false,skipType=false,last=0;
+const pend=new Set();                             // every outstanding promise handle; all rejected on restart
+let S=newState();
+
+function newState(){return{answers:{},yes:0,no:0,timeouts:0,contra:0,idx:0,total:36,tension:.06,
+  foundSigil:false,replied:false,pauses:0,clock:''}}
+
+/* Abortable promise handle */
+function mk(){let res,rej;const p=new Promise((a,b)=>{res=a;rej=b});
+  const h={p,rej,res:v=>{pend.delete(h);res(v)}};pend.add(h);return h}
+/* wait(ms): resolves after ms of UNPAUSED time (so pausing freezes every scripted sequence) */
+function wait(ms){const h=mk();h.left=ms;timers.push(h);return h.p}
+
+/* master loop: advances timers, question countdown, ambient glitches */
+function loop(ts){
+  const dt=Math.min(100,ts-(last||ts));last=ts;
+  if(started&&!paused){
+    for(let i=timers.length-1;i>=0;i--){const t=timers[i];t.left-=dt;if(t.left<=0){timers.splice(i,1);t.res()}}
+    if(qActive&&pendingAnswer){
+      qLeft-=dt;
+      if(qLeft<10000){const q=$('qTimer');q.classList.add('show');q.style.transform='scaleX('+clamp(qLeft/10000,0,1)+')'}
+      if(qLeft<=0){const h=pendingAnswer;pendingAnswer=null;h.res('t')}
+    }
+    ambLeft-=dt;if(ambLeft<=0){ambLeft=rnd(3500,9000)/(1+S.tension*1.6);microGlitch()}
+    if(sigOn)drawNoise();
+  }
+  requestAnimationFrame(loop);
+}
+
+/* ---------- text output ---------- */
+const GL='▓▒░█▌▐╬╫§¶Ø∆Ω≈#@%&?!/\\|<>0123456789';
+const garble=(s,p)=>[...s].map(c=>c!==' '&&Math.random()<p?pick(GL):c).join('');
+const zalgo=s=>[...s].map(c=>c+(c===' '?'':Array.from({length:Math.floor(rnd(1,5))},()=>String.fromCharCode(0x300+Math.floor(rnd(0,0x6f)))).join(''))).join('');
+
+function addLine(cls){
+  const d=document.createElement('div');d.className='ln '+(cls||'');log.appendChild(d);
+  while(log.children.length>90)log.removeChild(log.firstChild);
+  log.scrollTop=log.scrollHeight;return d;
+}
+/* type a line character by character (tap the log to skip) */
+async function typeLine(text,cls,speed){
+  const d=addLine(cls);d.dataset.t=text;
+  if(!text){d.textContent='\u00a0';return d}
+  d.classList.add('typing');skipType=false;speed=speed||22;
+  for(let i=1;i<=text.length;){
+    if(skipType)i=text.length;
+    d.textContent=text.slice(0,i);log.scrollTop=log.scrollHeight;
+    if(i%3===0)AE.tick();
+    if(i>=text.length)break;
+    await wait(/[.,:?]/.test(text[i-1])?speed*5:speed);i++;
+  }
+  d.classList.remove('typing');return d;
+}
+async function say(text,cls,after){
+  const d=await typeLine(text,cls||'sys');if(text)sr.textContent=text;
+  await wait(after===undefined?500:after);return d;
+}
+/* instant line (used for echoes and interruptions so they never interleave with typing) */
+function note(text,cls){const d=addLine(cls);d.dataset.t=text;d.textContent=text;return d}
+/* scramble-then-resolve effect */
+async function reveal(el,text,steps,dt){for(let k=0;k<steps;k++){el.textContent=garble(text,1-k/steps);await wait(dt)}el.textContent=text}
+
+/* ---------- visual effects ---------- */
+function glitchNow(ms){app.classList.add('glitch');setTimeout(()=>app.classList.remove('glitch'),ms||rnd(90,240))}
+function flick(){if(noflash){app.classList.add('dim');setTimeout(()=>app.classList.remove('dim'),400);return}
+  app.classList.add('flick');setTimeout(()=>app.classList.remove('flick'),450)}
+function shake(ms){if(noflash)return;app.classList.add('shake');setTimeout(()=>app.classList.remove('shake'),ms)}
+function subliminal(){
+  if(noflash)return;const f=$('flash');f.textContent=pick(['BEHIND YOU','LOOK','STILL HERE','HELP','0x3F','YOU','TURN AROUND']);
+  f.classList.add('on');setTimeout(()=>f.classList.remove('on'),85);
+}
+/* ambient micro-glitch: RGB split, static, a scrambled log line, rare subliminal flash */
+function microGlitch(){
+  const T=S.tension;glitchNow();AE.staticBurst(rnd(.08,.3),.1+T*.15);
+  const ls=[...log.querySelectorAll('.ln')].slice(-8);
+  if(ls.length){const el=pick(ls);
+    if(el.dataset.t&&!el.classList.contains('typing')){el.textContent=garble(el.dataset.t,.25);setTimeout(()=>{if(el.dataset.t)el.textContent=el.dataset.t},rnd(120,300))}}
+  if(T>.35&&Math.random()<.35)subliminal();
+  if(T>.4&&Math.random()<.3){const f=$('progFill'),w=f.style.width;f.style.width='4%';setTimeout(()=>{f.style.width=w},350)}
+}
+/* signal-loss noise canvas */
+const sc=$('sigCanvas'),sctx=sc.getContext('2d');
+function drawNoise(){
+  const id=sctx.createImageData(160,90),d=id.data;
+  for(let i=0;i<d.length;i+=4){const v=Math.random()*255*(noflash?.35:.7);d[i]=d[i+1]=d[i+2]=v;d[i+3]=255}
+  sctx.putImageData(id,0,0);
+}
+
+/* progress bar: honest at first, then it starts to lie */
+function setProg(p){
+  p=clamp(p,0,1);$('progFill').style.width=(p*100)+'%';$('prog').setAttribute('aria-valuenow',Math.round(p*100));
+  $('progTxt').textContent=p<.7?'ANALYSIS':p<.9?'ANALYSIS ??':p<1?'ANALYSIS [ERR]':'COMPLETE';
+}
+function setTension(v){S.tension=v;AE.setTension(v)}
+function setBtns(on){bYes.disabled=!on;bNo.disabled=!on||noLock}
+
+/* =====================================================================
+   4. QUESTIONS (35 base + up to 3 conditional = 35–38)
+   t = text (string or fn(state)), r = reaction ({y,n} or fn(v,state)),
+   ev = scripted event run BEFORE the question, cond = only ask if true.
+   Several questions adapt to earlier answers.
+   ===================================================================== */
+const A=s=>s.answers;
+const QUESTIONS=[
+{id:'alone',t:'Are you alone right now?',r:{y:'Noted. That is what everyone says first.',n:'Noted. We will return to this.'}},
+{id:'exp',t:'Do you understand that you are inside an experiment?',r:{y:'Understanding is not consent.',n:'Understanding is optional. Participation is not.'}},
+{id:'consent',t:'Did you choose to be here?',r:{y:'Curious. The logs show no record of you arriving.',n:'Then who pressed the button?'}},
+{id:'door',t:'Have you looked behind you since this session began?',r:{y:'What did you see? ...never mind. Keep facing the screen.',n:'Good. Keep facing the screen.'}},
+{id:'dark',t:'Is the room around you dark?',r:{y:'Then this screen is the only thing lit. Only thing seen.',n:'Light makes no difference to what watches.'}},
+{id:'watched',t:'Have you ever felt watched while using a screen?',r:{y:'You were right to.',n:'You were not paying attention.'}},
+{id:'name',t:'Do you remember your own name?',r:{y:'Hold on to it. Names are the first thing taken.',n:'It will come back. Probably.'}},
+{id:'clock',t:s=>{s.clock=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});return 'Your device says it is '+s.clock+'. Do you believe it?'},
+  r:{y:'Our clock disagrees.',n:'Wise. Time runs differently down here.'}},
+{id:'breath',t:'Can you hear your own breathing?',r:{y:'Now listen for a second set.',n:'Listen closer.'}},
+{id:'sound',ev:'signal',t:s=>A(s).alone==='y'?'You said you were alone. Something just moved in the room. Did you hear it too?':'You said you were not alone. Whoever is with you just moved. Did you hear them?',
+  r:{y:'So it is real.',n:'It heard you not hearing it.'}},
+{id:'lie',ev:'corrupt',t:'Have you lied to this terminal?',r:{y:'We know. We always know. We wanted you to say it.',n:'That is the first lie.'}},
+{id:'fear',t:s=>A(s).dark==='y'?'You sit in the dark. Are you afraid?':'You keep the lights on. Are you afraid anyway?',
+  r:{y:'Good. Fear keeps the signal clean.',n:'Your heart rate disagrees. (We have no heart rate sensor. We guessed. We were right.)'}},
+{id:'leave',t:'If the screen went black, would you leave the room?',r:{y:'It is not the screen you should be worried about.',n:'Brave. Or you already know it will not matter.'}},
+{id:'subject',ev:'message',t:'Do you believe you are the first subject?',r:{y:'You are not.',n:'Correct. You are not.'}},
+{id:'others',t:'Do you want to know what happened to the others?',r:{y:'Curiosity was in the briefing. It is always in the briefing.',n:'Refusing to know does not change what happened.'}},
+{id:'door2',t:s=>A(s).door==='y'?'You looked behind you. Did you check the corners of the room as well?':'You never looked behind you. Are you certain that was wise?',
+  r:{y:'Corners are where it waits. You checked. You chose the wrong corner.',n:'Bold.'}},
+{id:'game',ev:'color',t:'Is this just a game to you?',r:{y:'Games end when you close them. Try closing it.',n:'Then we are being honest with each other. Finally.'}},
+{id:'real',t:'Do you think any of this might be real?',r:{y:'Define real. Define you.',n:'Then why is your hand on the screen?'}},
+{id:'mirror',t:'Is there a mirror, a window or a dark screen near you?',r:{y:'Do not look at it right now.',n:'Everything is a mirror if it is dark enough.'}},
+{id:'reflect',t:'Do you trust your reflection?',r:{y:'It does not trust you.',n:'Sensible. It blinked first.'}},
+{id:'voice',ev:'whisper',t:'Did you hear a voice a moment ago?',r:{y:'Then you are not broken. Only observed.',n:'Check your volume. Then check behind you.'}},
+{id:'who',t:'Do you know who is speaking to you?',r:{y:'Say the name out loud. Quietly. See if anything answers.',n:'Neither do we, any more.'}},
+{id:'name2',t:s=>A(s).name==='y'?'You said you remember your name. Has anyone said it to you in the last day?':'You said you could not remember your name. Does that frighten you?',
+  r:(v,s)=>A(s).name==='y'?(v==='y'?'Then someone knows exactly where you are.':'Then you are more alone than you thought.'):(v==='y'?'Good. Fear means some of you is still there.':'Then it is already gone.')},
+{id:'unknown',ev:'unknownUser',t:'A new user entered this session. Did you invite them?',r:{y:'Then you are less alone than you claimed.',n:'Neither did we.'}},
+{id:'near',t:'Is someone standing close to you right now?',r:{y:'Do not turn around. We are still measuring.',n:'Are you sure? That answer took a moment.'}},
+{id:'trust',ev:'signalLong',t:'Do you trust this terminal?',r:{y:'That is unwise.',n:'That is wise. It is too late for wisdom.'}},
+{id:'stop',t:'If you could stop now, would you?',r:{y:'Noted.',n:'Noted.'}},
+{id:'continue',ev:'lockNo',t:'You are still answering. Do you want to keep going?',r:{y:'Then the experiment is working.',n:'Too late. We are already inside the answer.'}},
+{id:'memory',t:'Do you remember how you found this terminal?',r:{y:'Are you sure it was you who found it?',n:'Nobody does.'}},
+{id:'room',t:'Is the door of your room closed?',r:{y:'Closed. From which side?',n:'Open. It has been the whole time.'}},
+{id:'before',t:'Have you sat in this chair before, doing exactly this?',r:{y:'Many times. You just do not recall it.',n:'Not yet. Not this version.'}},
+{id:'reader',t:'Do you think someone is reading your answers right now?',r:{y:'Not someone. Something with patience.',n:'Then why did you lower your voice?'}},
+{id:'ready',t:'Are you ready to see what this experiment was measuring?',r:{y:'Brave. Foolish. Equivalent.',n:'Ready is not a requirement.'}},
+/* conditional questions — only appear if the player's behaviour earned them */
+{id:'x1',cond:s=>s.timeouts>=2,t:'You hesitate often. Is it because something is watching you hesitate?',r:{y:'Yes.',n:'No. It is because you already know.'}},
+{id:'x2',cond:s=>s.contra>=1,t:'Your answers contradict each other. Is the one who is lying... you?',r:{y:'Honest. Unusual.',n:'Then someone else has been answering for you.'}},
+{id:'x3',cond:s=>s.idx>=20&&s.yes/Math.max(1,s.yes+s.no)>.75,t:'You agree with everything. Do you always obey when you are watched?',r:{y:'So does everyone down here.',n:'Then that was not you saying yes.'}},
+{id:'last',t:'Final check. Are you alone?',
+  r:(v,s)=>(A(s).alone&&A(s).alone!=='t'&&A(s).alone!==v)?'You changed your answer. That is the first honest thing you have done.':'Same answer as before. Different room.'},
+{id:'stay',ev:'final',t:'Will you stay until the end?',r:{y:'Thank you.',n:'Leaving was never one of the options.'}}
+];
